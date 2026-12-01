@@ -58,6 +58,12 @@ random, unpredictable signals, a situation known as the ``noisy TV'' problem~\ci
 multimodal fusion naturally. Each input can be handled by its own expert that reports a belief and an uncertainty, and
 the fusion rule can trust confident experts more than unsure ones.
 
+\paragraph{Our intent.} The project has two parts. Part~I, this report, is a diagnosis: we build a multimodal model
+from uncertainty-aware experts and measure when its uncertainty can be trusted and when it cannot. We separate two
+situations that are often treated as one. In the first, an input is \emph{missing} and the model is told so. In the
+second, an input is \emph{corrupted} (noisy, dead or taken from another clip) but still arrives as if it were normal.
+Part~II will use what we find here to build a fusion method whose uncertainty also rises in the second situation.
+
 This report is a comparative study. We ask six questions and answer each with measurements:
 \begin{enumerate}
   \item Which fusion rule is the most accurate, and gives the most honest uncertainty, when inputs are missing?
@@ -90,8 +96,12 @@ S-JEPA~\cite{giakoumoglou2026sjepa} adds a random latent variable. All of them e
 \paragraph{Combining inputs with uncertainty.} The multimodal VAE (MVAE)~\cite{wu2018mvae} multiplies the Gaussian
 beliefs of the inputs together, which is called a \emph{product of experts} (PoE)~\cite{hinton2002poe}. The MMVAE~\cite{shi2019mmvae}
 averages them instead, a \emph{mixture of experts} (MoE). Evidential methods give each input a richer belief, a
-Dirichlet~\cite{han2021tmc} or a Normal-Inverse-Gamma distribution~\cite{ma2021monig,amini2020evidential}; one of them,
-MoNIG, was tested on CMU-MOSEI.
+Dirichlet~\cite{han2021tmc} or a Normal-Inverse-Gamma distribution~\cite{ma2021monig,amini2020evidential}. One of
+them, MoNIG~\cite{ma2021monig}, was tested on CMU-MOSEI and is one of our baselines. In MoNIG each input outputs four
+numbers instead of a mean and a spread. Together they give a prediction, how noisy the data is, and how much evidence the
+input has. Two inputs are merged by a fixed rule: each prediction is weighted by its evidence, the evidence adds up, and
+an extra term makes the merged uncertainty larger when the two predictions differ. Unlike PoE, MoNIG combines the
+inputs at the level of the final score, not inside the shared summary.
 
 \paragraph{Calibration.} A model is \emph{calibrated} if its stated uncertainty matches how often it is actually wrong.
 Temperature scaling~\cite{guo2017calibration} rescales the predicted uncertainty after training. Conformal
@@ -150,11 +160,19 @@ together with a standard-normal prior. In practice this is a weighted average of
 is its precision ($1/\sigma^2$), so confident experts count more:
 $\bm P=\bm 1+\sum_m\bm\sigma_m^{-2}$ and $\bm\mu=\bm P^{-1}\sum_m\bm\sigma_m^{-2}\bm\mu_m$. A \textbf{prior-corrected PoE}
 removes the extra copies of the prior. \textbf{MoE} averages the experts with equal weight, and \textbf{attention} learns
-the weights. A missing input is simply left out.
+the weights.
+
+\paragraph{How the model is told that an input is missing.} Every clip comes with an availability flag for each input,
+1 if the input is present and 0 if it is missing. The flag is part of the input to the fusion rule, not something the
+model works out for itself. In PoE, a missing expert's precision is multiplied by its flag of 0, so it adds nothing to
+the total $\bm P$. With fewer experts in the sum, $\bm P$ is smaller, the fused spread $\bm P^{-1}$ is larger, and the
+head (below) turns that larger spread into a wider prediction range. A corrupted input, by contrast, keeps its flag
+of 1, so the fusion rule has no direct way of knowing that anything is wrong.
 
 \paragraph{Stage 2: predicting the label.} A linear head turns the fused belief into a sentiment score with its own
 uncertainty, $y\sim\mathcal{N}\big(\bm w^\top\bm\mu+b,\ \alpha\sum_i w_i^2\sigma_i^2+s^2\big)$, trained by Gaussian negative
-log-likelihood. During training each clip is shown with a random non-empty set of inputs. The experts are either kept as
+log-likelihood. During training each clip is shown with a random non-empty set of inputs, with the flags set to match,
+so the head learns how much wider the range should be for each combination of missing inputs. The experts are either kept as
 they are (\emph{frozen}), adjusted together with the head (\emph{fine-tuned}), or trained from scratch with labels only
 (\emph{supervised}).
 
@@ -301,7 +319,7 @@ belief. Its $\sigma$ describes how noisy the data usually is, not whether the in
 
 \begin{table}[t]
 \centering\small
-\caption{Audio and video swapped in from another clip (Noisy TV C): can the system spot the clip? Detection AUROC (0.5 = guessing) using $\sigma$ or the disagreement between experts, and coverage of conformal 90\% ranges.}
+\caption{Audio and video swapped in from another clip (Noisy TV C): can the system spot the clip? Detection AUROC (0.5 = guessing) when the score is the fused $\sigma$ (``by $\sigma$'') or how much the experts disagree with each other (``by disagreement'', the average KL divergence between every pair of experts' beliefs), and coverage of conformal 90\% ranges.}
 \label{tab:swap}
 \setlength{\tabcolsep}{3pt}
 \resizebox{\columnwidth}{!}{\begin{tabular}{lllll}
@@ -317,6 +335,12 @@ Supervised & PoE & \worst{0.498} & 0.504 & 0.904\\
 \bottomrule
 \end{tabular}}
 \end{table}
+
+To spot a swapped clip we need a score that is higher for swapped clips than for normal ones, and we try two. The first
+is the model's own fused $\sigma$. The second measures how much the experts disagree. Each expert's belief is a Gaussian
+over the same 64-number summary, so for every pair of experts we compute how different their two Gaussians are (a
+symmetric KL divergence) and average over the pairs. On a normal clip the text, audio and video describe the same
+moment and should roughly agree; on a swapped clip they describe different moments.
 
 Swapping audio and video in from another clip (Table~\ref{tab:swap}) is invisible to $\sigma$: the detection AUROC is 0.49
 to 0.51 for PoE, no better than guessing. The \emph{disagreement} between experts does carry a signal when they are
@@ -471,23 +495,32 @@ precomputed, so models trained end to end may behave differently.
 
 \section{Conclusion and future work}
 We set out to test whether the uncertainty of a multimodal model built from variational JEPA experts follows its error
-when inputs are missing or broken. On CMU-MOSEI we find that:
-(1)~a product of experts is the most accurate way to combine the inputs;
-(2)~when an input is reported as missing, the uncertainty rises as much as the error does, and calibration per input
-group makes the prediction ranges honest;
-(3)~when an input is silently replaced by noise or swapped with another clip, the uncertainty does not react at all, for
-every fusion rule we tested;
-(4)~on this dataset the pretraining method matters only when the experts are frozen; and
-(5)~the claim that variational JEPA ignores a noisy TV holds for an extra noise input but not for a distractor shared by
-all inputs, and in the original single-input setting it is fragile across random seeds.
-Two first fixes, a variational target and cross-examined fusion, show that the system can be made to notice broken
-inputs, and on MS-COCO cross-examination also improves accuracy.
+when inputs are missing or corrupted.
 
-\paragraph{Part II.} Missing inputs are already handled well, so Part II will focus on \emph{corrupted} inputs. We plan
-to let each expert's weight in the product depend on how surprised the other experts are by its belief, using the
-cross-modal predictions that variational JEPA already learns, so that a broken input loses its influence and the
-uncertainty rises. We will also test on data where the inputs genuinely disagree, such as sarcasm, rather than only on
-added noise.
+\paragraph{What we achieved.}
+(1)~A controlled comparison of four pretraining methods, three training settings and several fusion rules on CMU-MOSEI,
+each with three seeds. A product of experts is the most accurate way to combine the inputs.
+(2)~When an input is reported as missing, the uncertainty rises as much as the error does (tracking ratio 1.01), and a
+calibration step fitted per input group makes the 90\% ranges honest (worst coverage gap halved, 0.056 to 0.028).
+(3)~A multimodal noisy TV test with four kinds of disturbance and a tracking ratio that measures whether the uncertainty
+keeps up with the error.
+(4)~A 15-seed reproduction of the variational JEPA experiments.
+
+\paragraph{What we identified.}
+(1)~When an input is silently corrupted (replaced by noise or swapped with another clip), the uncertainty does not react,
+for every fusion rule we tested, and calibration cannot repair this. This is the main open problem.
+(2)~The information needed to notice a corrupted input exists: frozen experts disagree with each other on swapped clips
+(AUROC up to 0.87). PoE does not use it, and fine-tuning erases it.
+(3)~On this dataset the pretraining method matters only when the experts are frozen.
+(4)~The claim that variational JEPA ignores a noisy TV holds for an extra noise input but not for a distractor shared by
+all inputs, and in the original single-input setting it is fragile across random seeds.
+(5)~Two first fixes, a variational target and cross-examined fusion, show that the system can be made to notice broken
+inputs; on MS-COCO cross-examination also lowers the error.
+
+\paragraph{Part II.} Missing inputs are already handled well, so Part II will focus on \emph{corrupted} inputs. We
+plan to learn, from clean data, how each expert's belief normally relates to the others, so that an expert that breaks
+this relation loses its weight in the product and the uncertainty rises. We will also test on data where the inputs
+genuinely disagree, such as sarcasm, rather than only on added noise.
 
 {\small
 \bibliographystyle{unsrtnat}
