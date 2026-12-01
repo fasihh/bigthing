@@ -58,12 +58,6 @@ random, unpredictable signals, a situation known as the ``noisy TV'' problem~\ci
 multimodal fusion naturally. Each input can be handled by its own expert that reports a belief and an uncertainty, and
 the fusion rule can trust confident experts more than unsure ones.
 
-\paragraph{Our intent.} The project has two parts. Part~I, this report, is a diagnosis: we build a multimodal model
-from uncertainty-aware experts and measure when its uncertainty can be trusted and when it cannot. We separate two
-situations that are often treated as one. In the first, an input is \emph{missing} and the model is told so. In the
-second, an input is \emph{corrupted} (noisy, dead or taken from another clip) but still arrives as if it were normal.
-Part~II will use what we find here to build a fusion method whose uncertainty also rises in the second situation.
-
 This report is a comparative study. We ask six questions and answer each with measurements:
 \begin{enumerate}
   \item Which fusion rule is the most accurate, and gives the most honest uncertainty, when inputs are missing?
@@ -517,7 +511,10 @@ all inputs, and in the original single-input setting it is fragile across random
 (5)~Two first fixes, a variational target and cross-examined fusion, show that the system can be made to notice broken
 inputs; on MS-COCO cross-examination also lowers the error.
 
-\paragraph{Part II.} Missing inputs are already handled well, so Part II will focus on \emph{corrupted} inputs. We
+\paragraph{Part II.} This report separates two situations that are often treated as one: an input that is
+\emph{missing} and declared so, and an input that is \emph{corrupted} (noisy, dead or taken from another clip) but still
+arrives as if it were normal. Missing inputs are already handled well, so Part II will focus on corrupted inputs, with
+the aim of a fusion method whose uncertainty also rises in that case. We
 plan to learn, from clean data, how each expert's belief normally relates to the others, so that an expert that breaks
 this relation loses its weight in the product and the uncertainty rises. We will also test on data where the inputs
 genuinely disagree, such as sarcasm, rather than only on added noise.
