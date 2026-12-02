@@ -5,6 +5,7 @@
 \usepackage{amsmath,amssymb,bm}
 \usepackage{graphicx,booktabs,multirow,array,xcolor,colortbl}
 \usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{1pt plus 0.5pt}
 \usepackage[hidelinks]{hyperref}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
@@ -19,7 +20,7 @@
 
 \title{\vspace{-1.2em}\textbf{Missing or Broken? When Multimodal Uncertainty Can Be Trusted}}
 \author{Final Year Project, Part I}
-\date{\small November 2026}
+\date{\small December 2026}
 
 \begin{document}
 \maketitle
@@ -472,7 +473,10 @@ Missing inputs on MS-COCO behave partly as on MOSEI. When a caption is reported 
 error (tracking ratio 0.97 to 0.99). When the image, the most informative input, is reported missing, the uncertainty
 still rises but by less than the error: with fine-tuned experts the error grows by about 43\% and $\sigma$ by about
 12\%, a tracking ratio of 0.78, and the 90\% ranges cover 87\% of the answers. On MOSEI the matching case, text
-missing, gave 0.96. Calibration fitted per input group brings every missing pattern on MS-COCO back to between 0.885
+missing, gave 0.96. The reason is that each expert's $\sigma$ describes how unsure it is about its own summary, not how
+much it contributes to the final answer. Removing the image expert removes only the confidence it reported, which is
+less than the information it actually carried (dropping the image raises $\sigma$ more than dropping a caption, 0.66
+against 0.59, but not enough). This is the same root cause as the noise problem. Calibration fitted per input group brings every missing pattern on MS-COCO back to between 0.885
 and 0.90 coverage, so the fix carries over even where the raw uncertainty falls short.
 
 % ------------------------------------------------------------------------------------------------
