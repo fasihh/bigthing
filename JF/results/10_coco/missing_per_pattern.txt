@@ -1,0 +1,23 @@
+JF 10 (MS-COCO, 3 seeds) · missing inputs per pattern, PoE, model's own Gaussian (D2)
+Inputs: T = caption 1, A = caption 2, V = image. Tracking ratio (TR) relative to all three present.
+Read from the notebook's results.csv on Kaggle (2 Dec).
+
+                     TA (no image)          T (caption only)      TV / AV (one caption gone)  V (image only)
+frozen V-JEPA        MAE .709->.714 TR 0.99  MAE .718 TR 0.99      TR 1.00 / 1.03               TR 1.09
+                     (frozen error barely moves when inputs drop)
+frozen align         TR 0.96 Cov .886        TR 0.93 Cov .874      TR 0.98 / 1.08               TR 1.09
+fine-tuned V-JEPA    MAE .397->.567 SD .592->.663 TR 0.78 Cov .873   T: TR 0.76 Cov .869   TV/AV 0.97/0.99   V 0.94
+supervised           TR 0.78 Cov .876        TR 0.75 Cov .863      0.98 / 0.98                  0.93
+fine-tuned align     TR 0.75 Cov .865        TR 0.72 Cov .852      0.98 / 0.99                  0.95
+MoNIG fine-tuned     TR 0.95 Cov .840        TR 1.44 Cov .952 (over-reacts on single inputs)
+
+Coverage of 90% ranges per pattern, fine-tuned V-JEPA PoE
+D2  (raw)            TAV .923 TA .873 TV .920 AV .922 T .869 A .869 V .912   worst gap .031
+D3m (per-group cal.) TAV .947 TA .889 TV .885 AV .889 T .900 A .887 V .888   worst gap .047 (on the safe side, TAV)
+D3m frozen V-JEPA    all patterns .894-.913                                   worst gap .013
+
+Reading: on COCO the uncertainty rises in the right direction whenever an input is missing, and tracks well
+when a caption is missing. When the most informative input (the image) is missing, fine-tuned and supervised
+models under-react: error +43-58%, sigma +12-19%, TR about 0.75-0.78, coverage 0.86-0.88. On MOSEI the
+matching case (text missing) gave TR 1.007 frozen and 0.96 fine-tuned. Per-group calibration brings every
+missing pattern back to 0.885-0.90.

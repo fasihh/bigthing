@@ -32,7 +32,7 @@ call an \emph{expert}, and each expert reports a prediction together with how un
 then combines the experts. We compare four ways of pretraining the experts, three ways of training them and several
 fusion rules under missing, noisy and swapped inputs, with three random seeds for every result.
 Three findings stand out. First, multiplying the experts' beliefs together (a ``product of experts'') is the most
-accurate way to combine them. Second, when an input is reported as missing, the model's uncertainty rises exactly as
+accurate way to combine them. Second, when an input is reported as missing, the model's uncertainty rises about as
 much as its error does. Third, when an input is silently replaced by noise, the uncertainty does not move at all, even
 though the error rises by 16\%. The model cannot tell that a sensor is broken.
 We then test fixes. Changing the pretraining target to a probability distribution lets the uncertainty pick out broken
@@ -468,6 +468,13 @@ The model's own $\sigma$ again fails to notice a broken input (AUROC 0.10 to 0.5
 AUROC of 0.75 to 0.95 and lowers the error with one broken input from 0.570 to 0.524 (NLL from 1.213 to 1.055), while
 matching plain PoE on clean data (error 0.485 against 0.488).
 
+Missing inputs on MS-COCO behave partly as on MOSEI. When a caption is reported missing, the uncertainty tracks the
+error (tracking ratio 0.97 to 0.99). When the image, the most informative input, is reported missing, the uncertainty
+still rises but by less than the error: with fine-tuned experts the error grows by about 43\% and $\sigma$ by about
+12\%, a tracking ratio of 0.78, and the 90\% ranges cover 87\% of the answers. On MOSEI the matching case, text
+missing, gave 0.96. Calibration fitted per input group brings every missing pattern on MS-COCO back to between 0.885
+and 0.90 coverage, so the fix carries over even where the raw uncertainty falls short.
+
 % ------------------------------------------------------------------------------------------------
 \section{Discussion}
 \paragraph{What the uncertainty knows.} A product of Gaussian experts handles inputs that are \emph{reported} missing
@@ -494,8 +501,10 @@ when inputs are missing or corrupted.
 \paragraph{What we achieved.}
 (1)~A controlled comparison of four pretraining methods, three training settings and several fusion rules on CMU-MOSEI,
 each with three seeds. A product of experts is the most accurate way to combine the inputs.
-(2)~When an input is reported as missing, the uncertainty rises as much as the error does (tracking ratio 1.01), and a
-calibration step fitted per input group makes the 90\% ranges honest (worst coverage gap halved, 0.056 to 0.028).
+(2)~On MOSEI, when an input is reported as missing, the uncertainty rises as much as the error does (tracking ratio
+1.01), and a calibration step fitted per input group makes the 90\% ranges honest (worst coverage gap halved, 0.056 to
+0.028). On MS-COCO the uncertainty rises in the right direction but under-reacts when the image is missing (tracking
+ratio 0.78); the same calibration step corrects this.
 (3)~A multimodal noisy TV test with four kinds of disturbance and a tracking ratio that measures whether the uncertainty
 keeps up with the error.
 (4)~A 15-seed reproduction of the variational JEPA experiments.
