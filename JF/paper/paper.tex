@@ -463,8 +463,11 @@ react to a problem the model does not see.
 Other changes we tried, such as an ensemble of predictors and robust versions of PoE, give the same results as plain PoE.
 
 \paragraph{A second dataset: MS-COCO.} To check that the findings are not specific to MOSEI, we repeat the broken-input
-test on MS-COCO~\cite{lin2014coco}. Each image comes with two captions, giving three inputs (the image and each caption),
-and the task is to predict how many objects are in the image. Unlike MOSEI, every input carries real information here.
+test on MS-COCO~\cite{lin2014coco}. We use the official COCO 2017 release, with its images, instance annotations and
+human-written captions~\cite{chen2015cococaptions}, via a Kaggle copy~\cite{kagglecoco}: 20{,}000 train2017 images for
+training and all 5{,}000 val2017 images for testing. Each image comes with two of its captions,
+giving three inputs (the image and each caption), and the task, which we built from COCO's own instance annotations, is
+to predict how many objects are in the image. Unlike MOSEI, every input carries real information here.
 The model's own $\sigma$ again fails to notice a broken input (AUROC 0.10 to 0.52). CXF spots the broken input with an
 AUROC of 0.75 to 0.95 and lowers the error with one broken input from 0.570 to 0.524 (NLL from 1.213 to 1.055), while
 matching plain PoE on clean data (error 0.485 against 0.488).
@@ -532,7 +535,7 @@ plan to learn, from clean data, how each expert's belief normally relates to the
 this relation loses its weight in the product and the uncertainty rises. We will also test on data where the inputs
 genuinely disagree, such as sarcasm, rather than only on added noise.
 
-{\small
+{\footnotesize
 \nocite{fyprepo}
 \bibliographystyle{unsrtnat}
 \bibliography{refs}
