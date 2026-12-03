@@ -325,21 +325,21 @@ const diagram = [
 // ---------- 5. Goals for FYP-II ----------
 const goals = [
   H1('5. Goals For FYP-II', false),
-  P('FYP-I shows that missing inputs are handled well, while corrupted inputs (noisy, dead or swapped, but still reported as present) are not noticed. FYP-II will therefore focus on **corrupted inputs**, with the aim of a fusion method whose uncertainty also rises in that case.'),
+  P('FYP-I shows that the system handles missing inputs well, but does not yet notice inputs that are present but corrupted. FYP-II will build on these findings in the following broad directions.'),
   H2('5.1 Model Enhancement'),
-  ...numbered([
-    '**Consistency-aware fusion:** learn from clean data how each expert\'s belief normally relates to the others, so that an expert that breaks this relation loses its weight in the product and the uncertainty rises. A first pilot on frozen models already improves the uncertainty under unseen corruptions on COCO (NLL 1.32 to 1.23, detection AUROC 0.56 to 0.83) at no cost on clean data.',
-    '**Experts that keep their agreement signal:** our results show that the disagreement between experts carries the information needed to spot a damaged input, but training with labels erases it. We will test training setups that preserve it.',
+  ...bullets([
+    'Improve how the system responds to corrupted or unreliable inputs, so that its uncertainty better reflects the quality of the information it receives.',
+    'Explore changes to the experts, the fusion mechanism or the training process, guided by what FYP-I revealed.',
   ]),
-  H2('5.2 Dataset Expansion'),
-  ...numbered([
-    '**Real conflict between inputs:** test on data where the inputs genuinely disagree, such as sarcasm, rather than only on added noise.',
-    '**Real-world missingness:** extend the evaluation to a dataset with naturally missing inputs, such as OASIS from the original proposal.',
+  H2('5.2 Evaluation'),
+  ...bullets([
+    'Test the system in a wider range of conditions and on additional data where appropriate.',
+    'Keep the same emphasis on accuracy, calibration and failure detection used in FYP-I.',
   ]),
   H2('5.3 System Development'),
-  ...numbered([
-    '**Calibrated output:** make per-input-group calibration part of the released system.',
-    '**Reproducible release:** publish the final code, trained models and results for independent verification.',
+  ...bullets([
+    'Bring the most useful parts of the work together into a complete, documented system.',
+    'Release the code and results so that they can be reproduced.',
   ]),
 ];
 
