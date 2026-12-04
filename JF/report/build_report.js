@@ -1,7 +1,7 @@
 const fs = require('fs');
 const {
   Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, AlignmentType, HeadingLevel,
-  WidthType, BorderStyle, ShadingType, LevelFormat, PageBreak, Footer, PageNumber, TabStopType, ExternalHyperlink, InternalHyperlink, Bookmark,
+  WidthType, PageOrientation, BorderStyle, ShadingType, LevelFormat, PageBreak, Footer, PageNumber, TabStopType, ExternalHyperlink, InternalHyperlink, Bookmark,
 } = require('docx');
 
 const FONT = 'Arial';
@@ -243,10 +243,14 @@ const method = [
   ]),
   P('The proposal named OASIS as the second dataset. In this phase we used MS-COCO in its place. It lets us test the same claims on a second, very different task: in MOSEI the text dominates the prediction, while in COCO every input carries real information about the answer.'),
   Label('Data Preparation:'),
+  P('All statistics used below (means, spreads and PCA directions) are computed on the training split only and then applied unchanged to validation and test data. The steps are also shown in Figure 5.1.'),
   ...bullets([
-    'Fixed training, validation and test splits for both datasets.',
-    'MOSEI text features reduced to 128 numbers per word, and all COCO features to 128 numbers, to keep the models small.',
-    'Missing inputs and corruptions generated with fixed random seeds, so every model is tested on exactly the same inputs.',
+    '**MOSEI audio and video:** missing values (NaN or infinity) are set to 0, each clip is average-pooled to at most 50 time steps with a mask marking padding, and every feature is standardised to mean 0 and spread 1 and then clipped to plus or minus 10 to limit outliers.',
+    '**MOSEI text:** the 768-number BERT features of each word are reduced to 128 numbers with PCA (keeping 67% of the variance) and rescaled. Sentiment labels are used as given, with the official splits.',
+    '**COCO images:** resized to 256 pixels, centre-cropped to 224, colour-normalised as standard for ImageNet models, and passed through DINOv2; the patch outputs are pooled to a 7 by 7 grid plus one summary token (50 tokens).',
+    '**COCO captions:** two captions per image from different annotators, each cut or padded to 32 tokens and encoded with MiniLM. All COCO inputs are then reduced to 128 numbers per token with PCA (keeping 76% to 82% of the variance).',
+    '**COCO target:** the number of annotated objects (crowd annotations excluded), transformed as log2(1 + count) so that a few very crowded images do not dominate, and then standardised.',
+    '**Test conditions:** missing inputs and corruptions are generated with fixed random seeds, so every model is tested on exactly the same inputs.',
   ]),
 
   H2('3.4 Evaluation Metrics'),
@@ -371,8 +375,8 @@ const results = [
 
 // ---------- 4. System diagram ----------
 const diagram = [
-  H1('5. System Diagram'),
-  ...figure('system.png', 6.5, 1625, 673, 'Figure 5.1: The proposed system. Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions.'),
+  H1('5. System Diagram', false),
+  ...figure('system.png', 9.0, 1961, 798, 'Figure 5.1: The proposed system. Each input is first preprocessed with statistics from the training data (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions, preprocessed as shown in the box at the bottom left.'),
 ];
 
 // ---------- 5. Goals for FYP-II ----------
@@ -430,7 +434,10 @@ function refSection() {
     tabStops: [{ type: TabStopType.LEFT, position: 440 }] }))];
 }
 
-const body = [...intro, ...background, ...method, ...results, ...diagram, ...goals, ...concl];
+const bodyA = [...intro, ...background, ...method, ...results];
+const bodyC = [...goals, ...concl];
+const FOOT = () => new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
+  children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 18 })] })] });
 const doc = new Document({
   creator: 'FYP Group', title: 'FYP-I Report: Multimodal Fusion via Variational JEPA',
   styles: {
@@ -454,9 +461,11 @@ const doc = new Document({
     { properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
       children: [...cover, ...toc] },
     { properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 }, pageNumbers: { start: 1 } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
-        children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 18 })] })] }) },
-      children: [...body, ...refSection()] },
+      footers: { default: FOOT() }, children: bodyA },
+    { properties: { page: { size: { width: 12240, height: 15840, orientation: PageOrientation.LANDSCAPE }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
+      footers: { default: FOOT() }, children: diagram },
+    { properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
+      footers: { default: FOOT() }, children: [...bodyC, ...refSection()] },
   ],
 });
 Packer.toBuffer(doc).then((b) => { fs.writeFileSync(require('path').join(__dirname, 'FYP-I_Report.docx'), b); console.log('ok', order.length, 'refs'); });
