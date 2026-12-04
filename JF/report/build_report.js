@@ -168,110 +168,35 @@ const intro = [
 // ---------- 2. Background and Related Work ----------
 const background = [
   H1('2. Background and Related Work'),
-  P('This section describes the base paper of this project and the earlier work that our system builds on. For each, we explain how the method works and why we use it.'),
+  P('This section briefly describes the base paper and the earlier work our system builds on, and why we use each.'),
 
   H2('2.1 Base Paper: Variational JEPA'),
-  P('Our base paper is VJEPA by Huang ' + cite('vjepa') + '. It takes the joint-embedding predictive architecture (Section 2.2) and makes it probabilistic, so that the model predicts a distribution over the hidden part of the data instead of a single point.'),
-  Label('How it works:'),
-  ...bullets([
-    '**Two encoders.** A context encoder turns the visible part of the data into an embedding. A target encoder turns the part to be predicted into a target embedding. The target encoder is not trained directly; its weights are a slowly moving average (EMA) of the context encoder\'s weights, which keeps training stable.',
-    '**A probabilistic predictor.** Given the context embedding and the position of the target, the predictor outputs a Gaussian distribution over the target embedding, with a mean and a spread. On the target side, the embedding is also treated as a distribution (a diagonal Gaussian) rather than a fixed point.',
-    '**The training objective.** The model is trained to give the target embeddings a high likelihood under the predicted distribution, plus a small penalty (a KL divergence) that keeps the target distribution close to a standard normal prior. If the target is a single point and the spread is fixed, this reduces to the squared error of ordinary JEPA.',
-    '**No collapse.** The paper argues that an encoder which outputs the same embedding for every input cannot be the best solution when the targets are diverse, so the model is pushed to keep useful information.',
-    '**BJEPA.** The paper also proposes Bayesian JEPA, which combines the learned predictor with a separate "prior" expert using a product of experts (Section 2.3). For Gaussian experts, the confidences (precisions) add up and the combined mean is a confidence-weighted average of the two means.',
-  ]),
-  Label('Its main experiment:'),
-  P('The "noisy TV" experiment generates 20-dimensional observations made of a small hidden signal that rotates smoothly over time, a "sticky" distractor that wanders slowly, and a little sensor noise. The distractor is scaled up to 8 times its normal size. Five linear models are compared: a VAE that rebuilds the observation, an autoregressive model that predicts the next observation, JEPA, VJEPA and BJEPA. A linear probe then measures how much of the true signal (higher is better) and of the distractor (lower is better) each model has kept. The paper reports that the JEPA-family models keep the signal while the models that rebuild the data are taken over by the distractor, with deterministic JEPA the most accurate and VJEPA and BJEPA described as more stable across random seeds.'),
-  Label('Why we use it:'),
-  ...numbered([
-    'It gives every expert its own uncertainty, which is exactly what the proposal needs in order to measure whether the system knows when it is unsure.',
-    'Its BJEPA form already combines Gaussian experts with a product of experts. We apply the same rule across modalities: one expert per input, fused with PoE.',
-    'Its noisy TV claim motivates our multimodal noisy TV tests, and we reproduce its experiment with more seeds to check how far the claim holds (Section 4.6.1).',
-  ]),
-  P('Our experts follow this recipe directly: an EMA target encoder, a Gaussian prediction of the target summary, and a KL penalty towards a standard prior (Section 3.2.1).'),
+  P('VJEPA ' + cite('vjepa') + ' makes the joint-embedding predictive architecture (Section 2.2) probabilistic. A context encoder embeds the visible part of the data, and a target encoder, a slowly moving average (EMA) of the context encoder, embeds the part to be predicted. A predictor then outputs a **Gaussian distribution** over the target embedding instead of a single point. Training maximises the likelihood of the target under this distribution, with a small KL penalty towards a standard normal prior. Its variant BJEPA combines the predictor with a "prior" expert by a product of experts (Section 2.3). In its "noisy TV" experiment, a slowly changing signal is hidden among a large distractor, and the JEPA-family models keep the signal while models that rebuild the data are taken over by the distractor.'),
+  P('**Why we use it:** it gives every expert its own uncertainty, which the proposal needs; its BJEPA form already fuses Gaussian experts with PoE, the rule we apply across modalities; and its noisy TV claim motivates our tests and our reproduction (Section 4.6.1).'),
 
   H2('2.2 Joint-Embedding Predictive Architectures (JEPA)'),
-  P('JEPA was proposed by LeCun ' + cite('lecun') + ' as a way to learn from unlabelled data without rebuilding the raw input. I-JEPA ' + cite('ijepa') + ' is its best-known version for images.'),
-  Label('How it works:'),
-  ...bullets([
-    'An image is cut into patches. A context encoder sees one large block of patches, and several other blocks are chosen as targets.',
-    'A target encoder, an EMA copy of the context encoder, encodes the whole image, and the representations of the target blocks are taken from its output.',
-    'A small predictor receives the context representation and the positions of the targets, and predicts the target representations. The loss is the distance between predicted and actual representations.',
-  ]),
-  P('Because the loss is measured between representations and not between pixels, the model does not have to predict details that cannot be predicted, such as exact textures or random noise. It can focus on the content that matters.'),
-  Label('Why we use it:'),
-  P('Predicting a summary instead of rebuilding the data is the core idea behind our experts. Each expert sees its input with part of it hidden and predicts a target summary of the clip. JEPA also gives the proposal its main comparison: does predicting in summary space work better than rebuilding the data (reconstruction) or simply matching inputs to each other (alignment)?'),
+  P('JEPA ' + cite('lecun', 'ijepa') + ' learns without labels by hiding part of the input and predicting the **representation** of the hidden part from the visible part, using an EMA target encoder and a small predictor. Because the loss is measured between representations and not raw data, the model does not have to predict unpredictable details such as noise. **Why we use it:** this is how our experts are pretrained, and it sets up the proposal\'s comparison with reconstruction and alignment.'),
 
   H2('2.3 Product of Experts'),
-  P('Product of Experts (PoE) was introduced by Hinton ' + cite('hinton') + '. Instead of averaging several probability models, it multiplies them and renormalises the result.'),
-  Label('How it works:'),
-  P('Each expert gives a probability to every possible answer, and the combined probability is proportional to the product of the experts\' probabilities. An answer is only likely if every expert finds it plausible, so each expert can rule out answers the others missed. For Gaussian experts the product has a simple closed form: the precisions (1 / sigma squared) add up, and the combined mean is the precision-weighted average of the experts\' means. A confident expert therefore counts more, and combining several experts gives a sharper answer than any one of them. A mixture (average), in contrast, can never be sharper than its sharpest member.'),
-  Label('Why we use it:'),
-  ...bullets([
-    'It is exact and cheap for Gaussian beliefs, so the experts can be combined without extra training.',
-    'Leaving a missing expert out of the product removes its precision, so the combined spread grows automatically when an input is missing. This is the behaviour the proposal asks for.',
-    'It is our main fusion rule, with mixture and attention used for comparison as the proposal specified.',
-  ]),
+  P('Product of Experts (PoE) ' + cite('hinton') + ' combines probability models by multiplying them. For Gaussian beliefs the result is exact: the precisions (1 / sigma squared) add up and the mean is a precision-weighted average, so confident experts count more. **Why we use it:** it is cheap and exact, and leaving out a missing expert automatically makes the combined uncertainty larger. It is our main fusion rule.'),
 
   H2('2.4 Multimodal VAEs: MVAE and MMVAE'),
-  P('These two models are the standard way of combining PoE-style fusion with reconstruction.'),
-  ...bullets([
-    '**MVAE** ' + cite('mvae') + ' gives each modality an encoder that outputs a Gaussian belief over a shared latent space. The joint belief is the product of the modality beliefs together with a standard normal "prior expert". The model is trained to rebuild every modality, and during training it is also shown random subsets of the modalities, so it works with any combination of inputs. A missing modality is handled by simply leaving its expert out.',
-    '**MMVAE** ' + cite('mmvae') + ' replaces the product with a mixture: the joint belief is the average of the modality beliefs. This pushes each modality to explain all the others on its own, but the combined belief cannot become sharper than any single expert.',
-  ]),
-  Label('Why we use them:'),
-  P('MVAE is our "reconstruction" pretraining alternative, the pairing of PoE with reconstruction that the proposal contrasts with JEPA. We also take two practical ideas from it: the standard normal prior expert inside PoE, and training with random subsets of inputs. MMVAE is the reason for our MoE baseline.'),
+  P('MVAE ' + cite('mvae') + ' fuses one Gaussian belief per modality with PoE plus a standard normal "prior expert", and learns by rebuilding every modality from random subsets of inputs. MMVAE ' + cite('mmvae') + ' uses a mixture (average) instead of a product. **Why we use them:** MVAE is our reconstruction alternative and the source of the prior expert and random-subset training; MMVAE motivates our MoE baseline.'),
 
   H2('2.5 Avoiding Collapse: BYOL and VICReg'),
-  P('A model that learns by matching two embeddings risks a trivial solution: it can output the same embedding for every input. Two well-known methods prevent this.'),
-  ...bullets([
-    '**BYOL** ' + cite('byol') + ' trains an online network to predict the output of a target network on another view of the same input. The target network is an EMA copy of the online network and receives no gradients. This asymmetry, together with the extra predictor, avoids collapse without needing negative examples.',
-    '**VICReg** ' + cite('vicreg') + ' adds three terms to the loss: a variance term that keeps the spread of every embedding dimension above a threshold, an invariance term that matches the two views, and a covariance term that stops different dimensions from carrying the same information.',
-  ]),
-  Label('Why we use them:'),
-  P('Our target encoder is an EMA copy of the text expert, as in BYOL, and we add a VICReg term during pretraining so that the experts\' summaries do not all become identical.'),
+  P('BYOL ' + cite('byol') + ' predicts the output of an EMA "target" network, and VICReg ' + cite('vicreg') + ' adds loss terms that keep every embedding dimension varied and different dimensions uncorrelated. Both stop a model from giving the same output for every input. **Why we use them:** our target encoder is an EMA copy, and we add a VICReg term during pretraining.'),
 
   H2('2.6 Contrastive Alignment'),
-  P('Contrastive Predictive Coding ' + cite('cpc') + ' introduced the InfoNCE loss. The model is shown one matching pair and many non-matching examples, and must pick out the true match. Doing this well requires the representations to share as much information as possible between the matching pair.'),
-  Label('Why we use it:'),
-  P('Our "alignment" pretraining alternative uses this loss: each expert\'s summary is pulled towards the text summary of the same clip and pushed away from other clips. It is the alignment objective that the proposal asked us to compare against.'),
+  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones. **Why we use it:** it is our alignment alternative, pulling each expert towards the text summary of the same clip.'),
 
   H2('2.7 Evidential Multimodal Regression: MoNIG'),
-  P('MoNIG ' + cite('monig') + ' is a published method for uncertainty-aware multimodal regression and was tested on CMU-MOSEI.'),
-  Label('How it works:'),
-  ...bullets([
-    'Each modality outputs four numbers describing a Normal-Inverse-Gamma distribution. From these come a prediction, an estimate of how noisy the data is (aleatoric uncertainty), and an estimate of how little evidence the model has (epistemic uncertainty).',
-    'Each modality is trained with an evidential loss that rewards accurate predictions and penalises claiming a lot of evidence when the prediction is wrong.',
-    'Modalities are merged in pairs by a fixed rule: the evidence adds up, the prediction is a weighted average by evidence, and an extra term makes the merged uncertainty larger when the two predictions differ.',
-  ]),
-  Label('Why we use it:'),
-  P('It is the strongest published baseline for our task, on the same dataset. It also differs from our system in an informative way: it combines the inputs at the level of the final score, while PoE combines them inside the shared summary. Comparing the two shows which choice gives more honest uncertainty.'),
+  P('In MoNIG ' + cite('monig') + ', each modality outputs a Normal-Inverse-Gamma distribution, giving a prediction plus estimates of data noise and of missing evidence. Modalities are merged by adding their evidence, and the merged uncertainty grows when their predictions disagree. **Why we use it:** it is the strongest published baseline on CMU-MOSEI, and it fuses at the level of the final score rather than inside the shared summary.'),
 
   H2('2.8 Conformal Prediction'),
-  P('Conformal prediction ' + cite('conformal') + ' turns any model\'s output into prediction ranges with a guaranteed coverage rate.'),
-  Label('How it works:'),
-  P('A held-out calibration set is used to measure how wrong the model is relative to its own uncertainty, for example the error divided by the predicted sigma. The 90th percentile of these scores is then used to scale the prediction ranges at test time. If the test data behave like the calibration data, at least 90% of the true answers fall inside the ranges. A group-wise version fits a separate correction for each group of cases. Recent work applies this per group of available modalities ' + cite('mccf') + '.'),
-  Label('Why we use it:'),
-  P('It is our calibration step. It also explains one of our main results: the correction can be fitted per input group when the model is told which inputs are missing, but it cannot help when an input is corrupted and the model does not know.'),
+  P('Conformal prediction ' + cite('conformal') + ' uses held-out data to scale the prediction ranges so that a chosen share of true answers (here 90%) falls inside them; it can be fitted separately for each group of available modalities ' + cite('mccf') + '. **Why we use it:** it is our calibration step, and it explains why missing inputs can be corrected but undetected corruption cannot.'),
 
   H2('2.9 The Noisy TV Problem'),
-  P('The noisy TV problem comes from curiosity-driven reinforcement learning ' + cite('burda') + '. An agent rewarded for finding things it cannot predict will stay in front of a TV showing random static forever, because its prediction error there never goes down.'),
-  Label('Why we use it:'),
-  P('VJEPA\'s main claim is that predicting in summary space avoids this trap, because unpredictable noise does not need to be predicted. Our multimodal noisy TV tests (Section 4.6.3) check whether the claim still holds when several inputs are combined and the noise is shared between them.'),
-
-  H2('2.10 Summary'),
-  tableTitle('Table 2.10.1: Background work and how this project uses it'),
-  table(['Work', 'Main idea', 'How we use it'], [
-    ['VJEPA (base paper)', 'JEPA that predicts a Gaussian distribution', 'Design of our probabilistic experts; reproduced'],
-    ['JEPA / I-JEPA', 'Predict hidden parts in summary space', 'Pretraining objective of our experts'],
-    ['Product of Experts', 'Multiply beliefs; precisions add', 'Main fusion rule'],
-    ['MVAE / MMVAE', 'PoE or mixture with reconstruction', 'Reconstruction alternative; MoE baseline'],
-    ['BYOL / VICReg', 'EMA target; variance and covariance terms', 'Prevent collapse in pretraining'],
-    ['CPC (InfoNCE)', 'Pick the true match among negatives', 'Alignment alternative'],
-    ['MoNIG', 'Evidential fusion of predictions', 'Strongest published baseline'],
-    ['Conformal prediction', 'Calibrated ranges from held-out data', 'Calibration step'],
-    ['Noisy TV', 'Unpredictable noise traps prediction-based learners', 'Motivates our noisy TV tests'],
-  ], [2300, 3530, 3530]),
+  P('An agent rewarded for finding things it cannot predict gets stuck watching random static, because its error there never falls ' + cite('burda') + '. **Why we use it:** it is the problem VJEPA claims to avoid, and our noisy TV tests check whether that holds with several inputs.'),
 ];
 
 // ---------- 3. Methodology ----------
