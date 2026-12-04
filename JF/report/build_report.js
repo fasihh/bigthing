@@ -375,8 +375,8 @@ const results = [
 
 // ---------- 4. System diagram ----------
 const diagram = [
-  H1('5. System Diagram', false),
-  ...figure('system.png', 9.0, 1961, 798, 'Figure 5.1: The proposed system. Each input is first preprocessed with statistics from the training data (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions, preprocessed as shown in the box at the bottom left.'),
+  H1('5. System Diagram'),
+  ...figure('system.png', 6.5, 1794, 756, 'Figure 5.1: The proposed system. Each input is first preprocessed (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions.'),
 ];
 
 // ---------- 5. Goals for FYP-II ----------
@@ -435,7 +435,7 @@ function refSection() {
 }
 
 const bodyA = [...intro, ...background, ...method, ...results];
-const bodyC = [...goals, ...concl];
+const bodyC = [...diagram, ...goals, ...concl];
 const FOOT = () => new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
   children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 18 })] })] });
 const doc = new Document({
@@ -462,8 +462,6 @@ const doc = new Document({
       children: [...cover, ...toc] },
     { properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 }, pageNumbers: { start: 1 } } },
       footers: { default: FOOT() }, children: bodyA },
-    { properties: { page: { size: { width: 12240, height: 15840, orientation: PageOrientation.LANDSCAPE }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
-      footers: { default: FOOT() }, children: diagram },
     { properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
       footers: { default: FOOT() }, children: [...bodyC, ...refSection()] },
   ],

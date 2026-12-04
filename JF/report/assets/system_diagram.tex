@@ -11,17 +11,15 @@
 \node[box, fill=orange!10, below=6mm of t, minimum width=30mm] (a) {Audio\\COVAREP features};
 \node[box, fill=green!8, below=6mm of a, minimum width=30mm] (v) {Video\\FACET features};
 % preprocessing
-\node[prep, right=7mm of t] (pt) {$\bullet$ PCA 768 $\to$ 128 per word\\$\bullet$ rescale (train statistics)\\$\bullet$ at most 50 steps, mask padding};
-\node[prep, below=6mm of pt] (pa) {$\bullet$ NaN / inf set to 0\\$\bullet$ average-pool to 50 steps\\$\bullet$ standardise, clip to $\pm$10};
-\node[prep, below=6mm of pa] (pv) {$\bullet$ NaN / inf set to 0\\$\bullet$ average-pool to 50 steps\\$\bullet$ standardise, clip to $\pm$10};
-\begin{scope}[on background layer]
-  \node[draw, dashed, rounded corners=3pt, fill=gray!5, fit=(pt)(pv), inner sep=3mm, label={[font=\sffamily\footnotesize]above:Preprocessing (fitted on training data)}] (pbox) {};
-\end{scope}
+\node[box, right=7mm of t, fill=gray!5] (pt) {Reduce to 128\\(PCA)};
+\node[box, below=6mm of pt, fill=gray!5] (pa) {Clean, pool,\\standardise};
+\node[box, below=6mm of pa, fill=gray!5] (pv) {Clean, pool,\\standardise};
+\node[above=1mm of pt, font=\sffamily\footnotesize] {Preprocessing};
 % experts and beliefs
 \foreach \m/\n in {t/text, a/audio, v/video}{
-  \node[box, right=10mm of p\m, minimum width=28mm] (e\m) {Expert (\n)\\small transformer};
+  \node[box, right=7mm of p\m, minimum width=28mm] (e\m) {Expert (\n)\\small transformer};
   \node[box, right=6mm of e\m, minimum width=26mm] (b\m) {Belief: mean $\mu$\\and spread $\sigma$};
-  \draw[arr] (\m) -- (p\m.west |- \m); \draw[arr] (p\m) -- (e\m); \draw[arr] (e\m) -- (b\m);}
+  \draw[arr] (\m) -- (p\m); \draw[arr] (p\m) -- (e\m); \draw[arr] (e\m) -- (b\m);}
 \node[box, fill=gray!12, right=9mm of ba, minimum height=40mm, minimum width=28mm] (f) {Fusion rule\\[2pt] PoE (main)\\MoE, attention,\\MoNIG (baselines)};
 \foreach \m in {t,a,v} \draw[arr] (b\m.east) -- (f.west |- b\m.east);
 \node[box, fill=gray!12, right=8mm of f, minimum width=26mm] (h) {Prediction head\\score + uncertainty};
@@ -32,7 +30,7 @@
 \draw[arr, dashed] (tg.south) -- (bt.north);
 \node[above=1mm of h, font=\sffamily\footnotesize, align=center] {Stage 2 (with labels)};
 % COCO note
-\node[draw, rounded corners=2pt, fill=gray!5, below=9mm of v.south west, anchor=north west, text width=108mm, align=left, font=\sffamily\scriptsize] (coco)
-  {\textbf{MS-COCO inputs.} Image: resize to 256, centre-crop 224, ImageNet colour normalisation, \mbox{DINOv2} patches pooled to a 7$\times$7 grid + 1 summary token (50 tokens). Two captions from different annotators: MiniLM, cut or padded to 32 tokens. Every input: PCA to 128 per token (fitted on training data). Target: $\log_2(1+\mbox{object count})$, standardised.};
+\node[below=7mm of v.south west, anchor=north west, align=left, font=\sffamily\footnotesize] (coco)
+  {\textbf{MS-COCO:} image (DINOv2) and two captions (MiniLM), each reduced to 128 by PCA.};
 \end{tikzpicture}
 \end{document}
