@@ -172,31 +172,31 @@ const background = [
 
   H2('2.1 Base Paper: Variational JEPA'),
   P('VJEPA ' + cite('vjepa') + ' makes the joint-embedding predictive architecture (Section 2.2) probabilistic. A context encoder embeds the visible part of the data, and a target encoder, a slowly moving average (EMA) of the context encoder, embeds the part to be predicted. A predictor then outputs a **Gaussian distribution** over the target embedding instead of a single point. Training maximises the likelihood of the target under this distribution, with a small KL penalty towards a standard normal prior. Its variant BJEPA combines the predictor with a "prior" expert by a product of experts (Section 2.3). In its "noisy TV" experiment, a slowly changing signal is hidden among a large distractor, and the JEPA-family models keep the signal while models that rebuild the data are taken over by the distractor.'),
-  P('**Why we use it:** it gives every expert its own uncertainty, which the proposal needs; its BJEPA form already fuses Gaussian experts with PoE, the rule we apply across modalities; and its noisy TV claim motivates our tests and our reproduction (Section 4.6.1).'),
+  P('We build on it because it gives every expert its own uncertainty, which the proposal needs, its BJEPA form already fuses Gaussian experts with PoE, the rule we apply across modalities, and its noisy TV claim motivates our tests and our reproduction (Section 4.6.1).'),
 
   H2('2.2 Joint-Embedding Predictive Architectures (JEPA)'),
-  P('JEPA ' + cite('lecun', 'ijepa') + ' learns without labels by hiding part of the input and predicting the **representation** of the hidden part from the visible part, using an EMA target encoder and a small predictor. Because the loss is measured between representations and not raw data, the model does not have to predict unpredictable details such as noise. **Why we use it:** this is how our experts are pretrained, and it sets up the proposal\'s comparison with reconstruction and alignment.'),
+  P('JEPA ' + cite('lecun', 'ijepa') + ' learns without labels by hiding part of the input and predicting the **representation** of the hidden part from the visible part, using an EMA target encoder and a small predictor. Because the loss is measured between representations and not raw data, the model does not have to predict unpredictable details such as noise. Our experts are pretrained this way, which also sets up the proposal\'s comparison with reconstruction and alignment.'),
 
   H2('2.3 Product of Experts'),
-  P('Product of Experts (PoE) ' + cite('hinton') + ' combines probability models by multiplying them. For Gaussian beliefs the result is exact: the precisions (1 / sigma squared) add up and the mean is a precision-weighted average, so confident experts count more. **Why we use it:** it is cheap and exact, and leaving out a missing expert automatically makes the combined uncertainty larger. It is our main fusion rule.'),
+  P('Product of Experts (PoE) ' + cite('hinton') + ' combines probability models by multiplying them. For Gaussian beliefs the result is exact: the precisions (1 / sigma squared) add up and the mean is a precision-weighted average, so confident experts count more. It is our main fusion rule because it is cheap and exact, and leaving out a missing expert automatically makes the combined uncertainty larger.'),
 
   H2('2.4 Multimodal VAEs: MVAE and MMVAE'),
-  P('MVAE ' + cite('mvae') + ' fuses one Gaussian belief per modality with PoE plus a standard normal "prior expert", and learns by rebuilding every modality from random subsets of inputs. MMVAE ' + cite('mmvae') + ' uses a mixture (average) instead of a product. **Why we use them:** MVAE is our reconstruction alternative and the source of the prior expert and random-subset training; MMVAE motivates our MoE baseline.'),
+  P('MVAE ' + cite('mvae') + ' fuses one Gaussian belief per modality with PoE plus a standard normal "prior expert", and learns by rebuilding every modality from random subsets of inputs. MMVAE ' + cite('mmvae') + ' uses a mixture (average) instead of a product. MVAE serves as our reconstruction alternative and gives us the prior expert and random-subset training, while MMVAE motivates our MoE baseline.'),
 
   H2('2.5 Avoiding Collapse: BYOL and VICReg'),
-  P('BYOL ' + cite('byol') + ' predicts the output of an EMA "target" network, and VICReg ' + cite('vicreg') + ' adds loss terms that keep every embedding dimension varied and different dimensions uncorrelated. Both stop a model from giving the same output for every input. **Why we use them:** our target encoder is an EMA copy, and we add a VICReg term during pretraining.'),
+  P('BYOL ' + cite('byol') + ' predicts the output of an EMA "target" network, and VICReg ' + cite('vicreg') + ' adds loss terms that keep every embedding dimension varied and different dimensions uncorrelated. Both stop a model from giving the same output for every input. For this reason our target encoder is an EMA copy, and we add a VICReg term during pretraining.'),
 
   H2('2.6 Contrastive Alignment'),
-  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones. **Why we use it:** it is our alignment alternative, pulling each expert towards the text summary of the same clip.'),
+  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones. We use it as our alignment alternative, pulling each expert towards the text summary of the same clip.'),
 
   H2('2.7 Evidential Multimodal Regression: MoNIG'),
-  P('In MoNIG ' + cite('monig') + ', each modality outputs a Normal-Inverse-Gamma distribution, giving a prediction plus estimates of data noise and of missing evidence. Modalities are merged by adding their evidence, and the merged uncertainty grows when their predictions disagree. **Why we use it:** it is the strongest published baseline on CMU-MOSEI, and it fuses at the level of the final score rather than inside the shared summary.'),
+  P('In MoNIG ' + cite('monig') + ', each modality outputs a Normal-Inverse-Gamma distribution, giving a prediction plus estimates of data noise and of missing evidence. Modalities are merged by adding their evidence, and the merged uncertainty grows when their predictions disagree. We include it as the strongest published baseline on CMU-MOSEI, and because it fuses at the level of the final score rather than inside the shared summary.'),
 
   H2('2.8 Conformal Prediction'),
-  P('Conformal prediction ' + cite('conformal') + ' uses held-out data to scale the prediction ranges so that a chosen share of true answers (here 90%) falls inside them; it can be fitted separately for each group of available modalities ' + cite('mccf') + '. **Why we use it:** it is our calibration step, and it explains why missing inputs can be corrected but undetected corruption cannot.'),
+  P('Conformal prediction ' + cite('conformal') + ' uses held-out data to scale the prediction ranges so that a chosen share of true answers (here 90%) falls inside them; it can be fitted separately for each group of available modalities ' + cite('mccf') + '. It is our calibration step, and it explains why missing inputs can be corrected but undetected corruption cannot.'),
 
   H2('2.9 The Noisy TV Problem'),
-  P('An agent rewarded for finding things it cannot predict gets stuck watching random static, because its error there never falls ' + cite('burda') + '. **Why we use it:** it is the problem VJEPA claims to avoid, and our noisy TV tests check whether that holds with several inputs.'),
+  P('An agent rewarded for finding things it cannot predict gets stuck watching random static, because its error there never falls ' + cite('burda') + '. VJEPA claims to avoid this problem, and our noisy TV tests check whether that holds with several inputs.'),
 ];
 
 // ---------- 3. Methodology ----------
