@@ -61,7 +61,7 @@ function cite(...keys) {
 // **bold** and _italic_ inline markup
 function runs(text, opts = {}) {
   const out = [];
-  const re = /(\*\*[^*]+\*\*|_[^_]+_|\{\{cite:[\d,]+\}\})/g;
+  const re = /(\*\*[^*]+\*\*|_\{[^}]+\}|\^\{[^}]+\}|\{\{cite:[\d,]+\}\})/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(new TextRun({ text: text.slice(last, m.index), font: FONT, ...opts }));
@@ -75,7 +75,8 @@ function runs(text, opts = {}) {
       });
       out.push(new TextRun({ text: ']', font: FONT, ...opts }));
     } else if (t.startsWith('**')) out.push(new TextRun({ text: t.slice(2, -2), bold: true, font: FONT, ...opts }));
-    else out.push(new TextRun({ text: t.slice(1, -1), italics: true, font: FONT, ...opts }));
+    else if (t.startsWith('_{')) out.push(new TextRun({ text: t.slice(2, -1), subScript: true, font: FONT, ...opts }));
+    else out.push(new TextRun({ text: t.slice(2, -1), superScript: true, font: FONT, ...opts }));
     last = m.index + t.length;
   }
   if (last < text.length) out.push(new TextRun({ text: text.slice(last), font: FONT, ...opts }));
@@ -119,6 +120,18 @@ function table(header, rows, widths, opts = {}) {
     rows: [new TableRow({ tableHeader: true, children: header.map((h, i) => mk(h, i, true)) }),
       ...rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c, i) => mk(c, i, false, (opts.boldRows || []).includes(r[0]))) }))],
   });
+}
+const EQ_ORDER = ['vjepa','poe','vicreg','infonce','conformal','gnll','pretrain','align','fusion','head','stage2','mae','tr','disagree'];
+const EQ_SIZE = {vjepa:[1296,72],poe:[915,134],vicreg:[1309,168],infonce:[985,160],conformal:[1418,126],gnll:[744,117],pretrain:[1323,233],align:[1275,126],fusion:[1150,160],head:[766,162],stage2:[567,160],mae:[1361,160],tr:[543,124],disagree:[1286,162]};
+const eqn = (k) => '(' + (EQ_ORDER.indexOf(k) + 1) + ')';
+function eq(k, keep = false) {
+  const [pw, ph] = EQ_SIZE[k]; const w = Math.round(pw / 300 * 96), h = Math.round(ph / 300 * 96);
+  return new Paragraph({ tabStops: [{ type: TabStopType.CENTER, position: 4680 }, { type: TabStopType.RIGHT, position: 9360 }],
+    spacing: { before: 100, after: 100 }, keepLines: true, keepNext: keep,
+    children: [new TextRun({ text: '\t', font: FONT }),
+      new ImageRun({ type: 'png', data: IMG('eq/' + k + '.png'), transformation: { width: w, height: h },
+        altText: { title: 'Equation ' + eqn(k), description: 'Equation ' + eqn(k), name: 'eq_' + k } }),
+      new TextRun({ text: '\t' + eqn(k), font: FONT })] });
 }
 const gap = () => new Paragraph({ children: [], spacing: { after: 60 } });
 const pageBreak = () => new Paragraph({ children: [new PageBreak()] });
@@ -172,6 +185,9 @@ const background = [
 
   H2('2.1 Base Paper: Variational JEPA'),
   P('VJEPA ' + cite('vjepa') + ' makes the joint-embedding predictive architecture (Section 2.2) probabilistic. A context encoder embeds the visible part of the data, and a target encoder, a slowly moving average (EMA) of the context encoder, embeds the part to be predicted. A predictor then outputs a **Gaussian distribution** over the target embedding instead of a single point. Training maximises the likelihood of the target under this distribution, with a small KL penalty towards a standard normal prior. Its variant BJEPA combines the predictor with a "prior" expert by a product of experts (Section 2.3). In its "noisy TV" experiment, a slowly changing signal is hidden among a large distractor, and the JEPA-family models keep the signal while models that rebuild the data are taken over by the distractor.'),
+  P('Its training objective is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('vjepa'),
+  P('where x_{ctx} is the visible context, s_{tgt} is the target embedding, p_{θ} is the predicted Gaussian, q is the target distribution and β is a small weight.'),
   P('We build on it because it gives every expert its own uncertainty, which the proposal needs, its BJEPA form already fuses Gaussian experts with PoE, the rule we apply across modalities, and its noisy TV claim motivates our tests and our reproduction (Section 4.6.1).'),
 
   H2('2.2 Joint-Embedding Predictive Architectures (JEPA)'),
@@ -179,21 +195,30 @@ const background = [
 
   H2('2.3 Product of Experts'),
   P('Product of Experts (PoE) ' + cite('hinton') + ' combines probability models by multiplying them. For Gaussian beliefs the result is exact: the precisions (1 / sigma squared) add up and the mean is a precision-weighted average, so confident experts count more. It is our main fusion rule because it is cheap and exact, and leaving out a missing expert automatically makes the combined uncertainty larger.'),
+  P('For M Gaussian experts with means μ_{m} and spreads σ_{m}, the product is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('poe'),
 
   H2('2.4 Multimodal VAEs: MVAE and MMVAE'),
   P('MVAE ' + cite('mvae') + ' fuses one Gaussian belief per modality with PoE plus a standard normal "prior expert", and learns by rebuilding every modality from random subsets of inputs. MMVAE ' + cite('mmvae') + ' uses a mixture (average) instead of a product. MVAE serves as our reconstruction alternative and gives us the prior expert and random-subset training, while MMVAE motivates our MoE baseline.'),
 
   H2('2.5 Avoiding Collapse: BYOL and VICReg'),
   P('BYOL ' + cite('byol') + ' predicts the output of an EMA "target" network, and VICReg ' + cite('vicreg') + ' adds loss terms that keep every embedding dimension varied and different dimensions uncorrelated. Both stop a model from giving the same output for every input. For this reason our target encoder is an EMA copy, and we add a VICReg term during pretraining.'),
+  P('The VICReg term used in this project is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('vicreg'),
+  P('where h is a batch of d-dimensional embeddings and ε is a small constant.'),
 
   H2('2.6 Contrastive Alignment'),
-  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones. We use it as our alignment alternative, pulling each expert towards the text summary of the same clip.'),
+  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones. We use it as our alignment alternative, pulling each expert towards the text summary of the same clip.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('infonce'),
+  P('where (u_{i}, v_{i}) is a matching pair in a batch of size B, cos is the cosine similarity and τ is a temperature.'),
 
   H2('2.7 Evidential Multimodal Regression: MoNIG'),
   P('In MoNIG ' + cite('monig') + ', each modality outputs a Normal-Inverse-Gamma distribution, giving a prediction plus estimates of data noise and of missing evidence. Modalities are merged by adding their evidence, and the merged uncertainty grows when their predictions disagree. We include it as the strongest published baseline on CMU-MOSEI, and because it fuses at the level of the final score rather than inside the shared summary.'),
 
   H2('2.8 Conformal Prediction'),
   P('Conformal prediction ' + cite('conformal') + ' uses held-out data to scale the prediction ranges so that a chosen share of true answers (here 90%) falls inside them; it can be fitted separately for each group of available modalities ' + cite('mccf') + '. It is our calibration step, and it explains why missing inputs can be corrected but undetected corruption cannot.'),
+  P('On n calibration cases with predictions ŷ and spreads σ_{y}, the scores, the correction and the final range for a coverage level 1 − α are', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('conformal'),
 
   H2('2.9 The Noisy TV Problem'),
   P('An agent rewarded for finding things it cannot predict gets stuck watching random static, because its error there never falls ' + cite('burda') + '. VJEPA claims to avoid this problem, and our noisy TV tests check whether that holds with several inputs.'),
@@ -212,7 +237,7 @@ const method = [
   P('Every result is repeated with three random seeds and reported as the mean. As the proposal anticipated, a negative or mixed result is treated as a valid outcome, because the aim is to find out how the parts behave together rather than to assume that the proposed combination is best.'),
 
   H2('3.2 System Architecture'),
-  P('The system has two stages, shown in Figure 5.1 (Section 5). In stage 1 the experts are pretrained without labels. In stage 2 a fusion rule and a prediction head are trained with labels.'),
+  P('The system has two stages, shown in Figure 4 (Section 5). In stage 1 the experts are pretrained without labels. In stage 2 a fusion rule and a prediction head are trained with labels.'),
   H3('3.2.1 Per-Modality Predictive Experts'),
   P('Each input (text, audio and video for CMU-MOSEI; the image and two captions for MS-COCO) has its own expert, a small two-layer transformer. The expert reads the sequence of features for its input and outputs a **belief**: a Gaussian distribution over a 64-number summary, given by a mean and a spread (sigma) for each number. A large sigma means the expert is unsure.'),
   Label('Pretraining objectives compared:'),
@@ -222,17 +247,28 @@ const method = [
     '**Alignment:** a contrastive loss ' + cite('cpc') + ' that pulls each expert\'s summary towards the text summary of the same clip and away from other clips.',
     '**None:** no pretraining; the experts are trained only with labels.',
   ]),
+  P('All Gaussian beliefs are scored with the Gaussian negative log-likelihood, summed over the 64 dimensions of the summary:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('gnll'),
+  P('The variational JEPA objective of our experts is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('pretrain'),
+  P('where s is the target summary from the EMA copy of the text expert, (μ_{m}, σ_{m}) is expert m\'s belief, (μ_{S}, σ_{S}) is the PoE of a random subset S of experts (Equation ' + eqn('fusion') + '), h is the target encoder\'s output and R_{VIC} is the term in Equation ' + eqn('vicreg') + '. We use β = 0.001 and λ = 1. The alignment objective applies InfoNCE (Equation ' + eqn('infonce') + ') in both directions between each expert\'s mean and the text summary:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('align'),
   H3('3.2.2 Fusion Mechanisms'),
   P('The fusion rule combines the beliefs of the experts that are present.'),
   ...bullets([
-    '**Product of Experts (PoE, main):** multiplies the Gaussian beliefs together with a standard prior. In practice this is a weighted average of the means, where each expert\'s weight is its precision (1 / sigma squared), so confident experts count more. The fused precision is P = 1 + sum of the experts\' precisions, and the fused spread is 1 / P.',
+    '**Product of Experts (PoE, main):** multiplies the Gaussian beliefs together with a standard prior. In practice this is a weighted average of the means, where each expert\'s weight is its precision (1 / sigma squared), so confident experts count more. With the availability flags a_{m} described below, the fused belief is given by Equation ' + eqn('fusion') + '.',
     '**Mixture of Experts (MoE):** averages the experts with equal weight ' + cite('mmvae') + '.',
     '**Attention:** learns how much weight to give each expert.',
   ]),
   Label('How the model is told that an input is missing:'),
-  P('Every clip comes with an availability flag for each input: 1 if the input is present and 0 if it is missing. In PoE a missing expert\'s precision is multiplied by its flag of 0, so it adds nothing to the total. With fewer experts in the total, the fused spread is larger, and the prediction head turns this into a wider prediction range. A corrupted input, in contrast, keeps its flag of 1, so the fusion rule has no direct way of knowing that anything is wrong. This difference turns out to be central to our results.'),
+  P('Every clip comes with an availability flag for each input: 1 if the input is present and 0 if it is missing. In PoE a missing expert\'s precision is multiplied by its flag of 0, so it adds nothing to the total. With fewer experts in the total, the fused spread is larger, and the prediction head turns this into a wider prediction range. A corrupted input, in contrast, keeps its flag of 1, so the fusion rule has no direct way of knowing that anything is wrong. This difference turns out to be central to our results.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('fusion'),
+  P('Here the 1 is the standard prior, and the formulas apply to each of the 64 dimensions separately.'),
   H3('3.2.3 Prediction Head and Calibration'),
-  P('A linear head turns the fused belief into a prediction (a sentiment score for MOSEI, an object count for COCO) together with its own uncertainty. It is trained with the Gaussian negative log-likelihood. During training each clip is shown with a random non-empty set of inputs, with the flags set to match, so the head learns how much wider its range should be for each combination of missing inputs.'),
+  P('A linear head turns the fused belief into a prediction (a sentiment score for MOSEI, an object count for COCO) together with its own uncertainty. The prediction and its variance are given by Equation ' + eqn('head') + ', and the head is trained with the Gaussian negative log-likelihood of Equation ' + eqn('stage2') + '. During training each clip is shown with a random non-empty set of inputs, with the flags set to match, so the head learns how much wider its range should be for each combination of missing inputs.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('head', true),
+  eq('stage2'),
+  P('where w and b are the head\'s weights, P_{k} is the fused precision of dimension k, and α and s are learned scale and noise terms.'),
   P('After training we also test a **calibration** step, conformal prediction ' + cite('conformal') + ', which uses held-back validation data to widen or narrow the prediction ranges so that they contain the true answer at the chosen rate. Following recent work on missing modalities ' + cite('mccf') + ', we fit a separate correction for each group of available inputs.'),
 
   H2('3.3 Data Collection'),
@@ -243,7 +279,7 @@ const method = [
   ]),
   P('The proposal named OASIS as the second dataset. In this phase we used MS-COCO in its place. It lets us test the same claims on a second, very different task: in MOSEI the text dominates the prediction, while in COCO every input carries real information about the answer.'),
   Label('Data Preparation:'),
-  P('All statistics used below (means, spreads and PCA directions) are computed on the training split only and then applied unchanged to validation and test data. The steps are also shown in Figure 5.1.'),
+  P('All statistics used below (means, spreads and PCA directions) are computed on the training split only and then applied unchanged to validation and test data. The steps are also shown in Figure 4.'),
   ...bullets([
     '**MOSEI audio and video:** missing values (NaN or infinity) are set to 0, each clip is average-pooled to at most 50 time steps with a mask marking padding, and every feature is standardised to mean 0 and spread 1 and then clipped to plus or minus 10 to limit outliers.',
     '**MOSEI text:** the 768-number BERT features of each word are reduced to 128 numbers with PCA (keeping 67% of the variance) and rescaled. Sentiment labels are used as given, with the official splits.',
@@ -263,6 +299,10 @@ const method = [
     '**Detection AUROC:** how well a score separates damaged cases from clean ones. 0.5 is guessing and 1.0 is perfect.',
     '**Risk-coverage:** the error when only the most confident predictions are kept, which shows whether the uncertainty points to likely mistakes.',
   ]),
+  P('MAE, coverage and the tracking ratio are computed as', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('mae', true),
+  eq('tr'),
+  P('where 1.645σ gives the 90% range of a Gaussian, the bars denote averages over the test cases, "clean" is the condition with all inputs present and clean, and "test" is the condition being studied. NLL is Equation ' + eqn('gnll') + ' averaged over the test cases.'),
 ];
 
 // ---------- 3. Results ----------
@@ -279,8 +319,8 @@ const results = [
   P('Pretraining runs for 30 epochs and label training for up to 40 epochs with early stopping on the validation set. All experiments were run on Kaggle; the code and results are publicly available ' + cite('repo') + '.'),
 
   H2('4.2 Fusion Mechanism Comparison'),
-  P('Table 4.2.1 compares the fusion rules on CMU-MOSEI. MAE is measured with all inputs; NLL and coverage are averaged over the seven input groups.'),
-  tableTitle('Table 4.2.1: Fusion rules on CMU-MOSEI (V-JEPA experts unless stated)'),
+  P('Table 1 compares the fusion rules on CMU-MOSEI. MAE is measured with all inputs; NLL and coverage are averaged over the seven input groups.'),
+  tableTitle('Table 1: Fusion rules on CMU-MOSEI (V-JEPA experts unless stated)'),
   table(['Setting', 'Fusion', 'MAE (all inputs)', 'NLL', 'Cov90 (target 0.90)'], [
     ['Frozen', 'PoE', '0.727', '1.420', '0.892'],
     ['Frozen', 'MoE', '0.756', '1.441', '0.889'],
@@ -291,8 +331,8 @@ const results = [
     ['Supervised', 'MoE', '0.637', '1.314', '0.882'],
   ], [1900, 1500, 2000, 1700, 2260]),
   gap(),
-  P('Table 4.2.2 repeats the comparison on MS-COCO. Here all measures are averaged over the seven input groups.'),
-  tableTitle('Table 4.2.2: Fusion rules on MS-COCO (averaged over all input groups)'),
+  P('Table 2 repeats the comparison on MS-COCO. Here all measures are averaged over the seven input groups.'),
+  tableTitle('Table 2: Fusion rules on MS-COCO (averaged over all input groups)'),
   table(['Setting', 'Fusion', 'MAE', 'NLL', 'Cov90 (target 0.90)'], [
     ['Frozen', 'PoE', '0.666', '1.217', '0.905'],
     ['Frozen', 'MoE', '0.645', '1.190', '0.905'],
@@ -304,36 +344,39 @@ const results = [
   P('On MOSEI, **PoE and attention are clearly more accurate than MoE** in every setting (0.563 against 0.641 with fine-tuned experts). MoE gives the weak audio and video experts the same weight as the strong text expert, which pulls the prediction away from the text; PoE lets the most confident expert lead. On COCO, where every input is informative, the rules are much closer: with frozen experts attention and MoE are slightly ahead of PoE, and once the experts are trained with labels PoE reaches a much lower error (0.488). On COCO, MoE and attention were tested with frozen experts only. Coverage is close to 0.90 for every rule on both datasets, so **on average the uncertainty is well calibrated**. PoE is therefore a sound main choice, and its advantage is largest when one input matters much more than the others.'),
 
   H2('4.3 Pretraining Objective Comparison'),
-  P('Table 4.3.1 compares the pretraining objectives, using PoE fusion and all inputs.'),
-  tableTitle('Table 4.3.1: Error (MAE) by pretraining objective, PoE, all inputs'),
+  P('Table 3 compares the pretraining objectives, using PoE fusion and all inputs.'),
+  tableTitle('Table 3: Error (MAE) by pretraining objective, PoE, all inputs'),
   table(['Pretraining', 'MOSEI frozen', 'MOSEI fine-tuned', 'COCO frozen', 'COCO fine-tuned'], [
     ['Variational JEPA', '0.727', '0.563', '0.709', '0.397'],
-    ['Reconstruction', '0.713', '0.564', 'not run', 'not run'],
+    ['Reconstruction', '0.713', '0.564', 'Not run', 'Not run'],
     ['Alignment', '**0.701**', '0.564', '**0.603**', '0.395'],
-    ['None (supervised)', '', '**0.558**', '', '0.395'],
+    ['None (supervised)', 'N/A', '**0.558**', 'N/A', '0.395'],
   ], [2160, 1800, 1800, 1800, 1800]),
+  P('N/A: experts trained only with labels are not pretrained, so they have no frozen version. Not run: reconstruction pretraining was not tested on MS-COCO.', { p: { spacing: { before: 60, after: 140 } } }),
   gap(),
   P('The result is the same on both datasets. **Once the experts are trained with labels, the pretraining method makes almost no difference** (about 0.56 on MOSEI and 0.40 on COCO, including experts trained from scratch). The method only matters when the experts are kept frozen, and there alignment does best and variational JEPA does not beat the alternatives. Both datasets have many labelled examples and the pretraining used the same data, so with fewer labels or a larger unlabelled pretraining set the picture may change.'),
 
   H2('4.4 Uncertainty with Missing Modalities'),
-  P('The central question of the proposal is whether the uncertainty rises when information is lost. Table 4.4.1 shows the tracking ratio when the most informative input is reported as missing (text for MOSEI, the image for COCO), and Figure 4.4.1 shows it for MOSEI across fusion rules.'),
-  tableTitle('Table 4.4.1: Does the uncertainty keep up with the error when an input is missing? (PoE)'),
+  P('The central question of the proposal is whether the uncertainty rises when information is lost. Table 4 shows the tracking ratio when the most informative input is reported as missing (text for MOSEI, the image for COCO), and Figure 1 shows it for MOSEI across fusion rules.'),
+  tableTitle('Table 4: Does the uncertainty keep up with the error when an input is missing? (PoE)'),
   table(['Input reported missing', 'Setting', 'Tracking ratio (ideal 1.0)', 'Cov90 (target 0.90)'], [
     ['MOSEI: text', 'Frozen', '**1.01**', '0.88'],
     ['MOSEI: text', 'Fine-tuned', '0.96', '0.86'],
     ['COCO: one caption', 'Fine-tuned', '0.97 to 0.99', '0.92'],
     ['COCO: the image', 'Fine-tuned', '0.78', '0.87'],
   ], [2700, 1800, 2600, 2260]),
-  ...figure('tracking.png', 6.0, 1264, 438, 'Figure 4.4.1: Tracking ratio on MOSEI (1.0 means the uncertainty rises exactly as much as the error). Left: text reported missing. Right: text replaced by noise but still reported as present.'),
+  ...figure('tracking.png', 6.0, 1264, 438, 'Figure 1: Tracking ratio on MOSEI (1.0 means the uncertainty rises exactly as much as the error). Left: text reported missing. Right: text replaced by noise but still reported as present.'),
   P('On MOSEI, when the text is reported missing **the uncertainty rises as much as the error does** (tracking ratio 1.01 with frozen experts and 0.96 fine-tuned). PoE gets this for free: removing the text expert also removes its confidence from the total. On COCO the uncertainty also rises in the right direction, and it tracks well when a caption is missing. When the image is missing it rises by less than the error (0.78): the error grows by about 43% but sigma by only about 12%. This happens because each expert\'s sigma describes how unsure it is about its own summary, not how much it contributes to the final answer, so removing the image expert removes less confidence than the information it actually carried.'),
   Label('Calibration per input group:'),
   P('Calibration fixes the remaining gaps. On MOSEI, conformal calibration brings the missing-text case from 0.86 to 0.89, and fitting a separate correction for each group of available inputs halves the worst coverage error across groups, from 0.056 to 0.028. On COCO it brings every missing-input group to between 0.885 and 0.90. **For missing inputs, the system can therefore be made reliable on both datasets.**'),
 
   H2('4.5 Uncertainty with Noisy and Swapped Modalities'),
-  P('The proposal also asked whether the uncertainty identifies likely wrong predictions under noisy or corrupted inputs. Here the result is negative. When the MOSEI text is gradually replaced by noise but still reported as present, the error rises from 0.727 to 0.848 while the text expert\'s sigma does not rise at all; it even falls slightly, from 0.068 to 0.061 (Figure 4.5.1). The tracking ratio falls to 0.86 for frozen experts and 0.63 for fine-tuned ones, and only 79% of the true answers fall inside the 90% ranges. The same happens for every fusion rule: sigma stays the same (a factor of 0.96 to 1.00) while the error grows by a factor of 1.09 to 1.17.'),
-  ...figure('noisytv_text.png', 6.0, 1180, 496, 'Figure 4.5.1: MOSEI text gradually replaced by noise (PoE). Left: the text expert\'s sigma. Right: the error. The error grows while sigma stays flat.'),
-  P('Table 4.5.1 shows whether a damaged input can be detected, either from the model\'s own sigma or from how much the experts disagree with each other. Disagreement is measured, for every pair of experts, as the difference between their two beliefs (a symmetric KL divergence), averaged over the pairs. On a normal clip the experts describe the same moment and roughly agree; on a swapped clip they do not.'),
-  tableTitle('Table 4.5.1: Detecting a swapped input (AUROC, 0.5 = guessing)'),
+  P('The proposal also asked whether the uncertainty identifies likely wrong predictions under noisy or corrupted inputs. Here the result is negative. When the MOSEI text is gradually replaced by noise but still reported as present, the error rises from 0.727 to 0.848 while the text expert\'s sigma does not rise at all; it even falls slightly, from 0.068 to 0.061 (Figure 2). The tracking ratio falls to 0.86 for frozen experts and 0.63 for fine-tuned ones, and only 79% of the true answers fall inside the 90% ranges. The same happens for every fusion rule: sigma stays the same (a factor of 0.96 to 1.00) while the error grows by a factor of 1.09 to 1.17.'),
+  ...figure('noisytv_text.png', 6.0, 1180, 496, 'Figure 2: MOSEI text gradually replaced by noise (PoE). Left: the text expert\'s sigma. Right: the error. The error grows while sigma stays flat.'),
+  P('Table 5 shows whether a damaged input can be detected, either from the model\'s own sigma or from how much the experts disagree with each other. Disagreement is measured, for every pair of experts, as the difference between their two beliefs (a symmetric KL divergence), averaged over the pairs. On a normal clip the experts describe the same moment and roughly agree; on a swapped clip they do not.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('disagree'),
+  P('where the mean is taken over every pair of available experts i and j, and k runs over the 64 dimensions.'),
+  tableTitle('Table 5: Detecting a swapped input (AUROC, 0.5 = guessing)'),
   table(['Dataset', 'Experts', 'Using sigma', 'Using disagreement'], [
     ['MOSEI', 'Frozen, V-JEPA', '0.51', '0.59'],
     ['MOSEI', 'Frozen, alignment', '0.49', '**0.87**'],
@@ -346,8 +389,8 @@ const results = [
 
   H2('4.6 Additional Experiments'),
   H3('4.6.1 Reproducing the Base Paper with More Seeds'),
-  P('We ran the original VJEPA "noisy TV" experiment ' + cite('vjepa') + ' with the author\'s code unchanged. It reproduces the published five-seed table to three decimal places. We then ran it on 10 new seeds (Table 4.6.1, Figure 4.6.1).'),
-  tableTitle('Table 4.6.1: VJEPA noisy TV experiment, signal R squared (higher is better)'),
+  P('We ran the original VJEPA "noisy TV" experiment ' + cite('vjepa') + ' with the author\'s code unchanged. It reproduces the published five-seed table to three decimal places. We then ran it on 10 new seeds (Table 6, Figure 3).'),
+  tableTitle('Table 6: VJEPA noisy TV experiment, signal R squared (higher is better)'),
   table(['Model', 'Author seeds (5): median', 'Author seeds: worst', 'New seeds (10): median', 'New seeds: worst'], [
     ['VAE', '0.009', '-1.874', '-0.498', '-6.334'],
     ['AR', '0.110', '-0.490', '-0.156', '-5.610'],
@@ -355,7 +398,7 @@ const results = [
     ['VJEPA', '0.563', '0.202', '0.459', '-6.435'],
     ['BJEPA', '0.176', '-0.574', '0.458', '-1.473'],
   ], [1560, 1950, 1950, 1950, 1950]),
-  ...figure('huang_reproduction.png', 5.6, 1199, 472, 'Figure 4.6.1: Reproduction of the VJEPA experiment. Left: median and spread. Right: every seed. One new seed breaks four of the five models.'),
+  ...figure('huang_reproduction.png', 5.6, 1199, 472, 'Figure 3: Reproduction of the VJEPA experiment. Left: median and spread. Right: every seed. One new seed breaks four of the five models.'),
   P('The main claim holds against reconstruction: VJEPA beats the VAE in 9 of 10 new seeds. However, a plain (non-variational) JEPA beats VJEPA in 7 of 10 seeds, and one new seed makes four of the five models fail while JEPA stays stable. Five seeds were not enough to see this, and the variational models are less stable than the original results suggest.'),
   H3('4.6.2 Additional Fusion Baselines (MoNIG, Concatenation, S-JEPA)'),
   P('We also compared MoNIG ' + cite('monig') + ', the evidential method described in Section 2.7. We also tested simple concatenation of the expert outputs and S-JEPA experts ' + cite('sjepa') + ', a JEPA variant with a random latent variable.'),
@@ -376,7 +419,7 @@ const results = [
 // ---------- 4. System diagram ----------
 const diagram = [
   H1('5. System Diagram'),
-  ...figure('system.png', 6.5, 1794, 756, 'Figure 5.1: The proposed system. Each input is first preprocessed (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions.'),
+  ...figure('system.png', 6.5, 1794, 756, 'Figure 4: The proposed system. Each input is first preprocessed (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions.'),
 ];
 
 // ---------- 5. Goals for FYP-II ----------

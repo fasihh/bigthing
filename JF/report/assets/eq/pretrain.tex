@@ -1,0 +1,7 @@
+\documentclass[11pt,border=2pt]{standalone}
+\usepackage{amsmath,amssymb,bm}
+\usepackage[T1]{fontenc}
+\begin{document}$\displaystyle \begin{aligned}
+\mathcal{L}_{\text{pre}} = {} & \frac{1}{M}\sum_{m=1}^{M} \ell(\mathbf{s};\, \boldsymbol{\mu}_m, \boldsymbol{\sigma}_m^2) + \beta\,\frac{1}{M}\sum_{m=1}^{M}\mathrm{KL}\big(\mathcal{N}(\boldsymbol{\mu}_m, \boldsymbol{\sigma}_m^2)\,\|\,\mathcal{N}(\mathbf{0},\mathbf{I})\big) \\
+& + \ell(\mathbf{s};\, \boldsymbol{\mu}_S, \boldsymbol{\sigma}_S^2) + \lambda\, R_{\text{VIC}}(\mathbf{h})
+\end{aligned}$\end{document}
