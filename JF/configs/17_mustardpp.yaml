@@ -1,0 +1,10 @@
+# 17: Part II pilot on MUStARD++ (sarcasm; text, speech, video). Predictability signature (N1), JEPA probe (N4),
+# innovation-driven precision (N2) on frozen experts. Stage 1 uses the `pre` split (train utterances + their scenes'
+# context videos, no labels); stage 2 and evaluation use the labelled utterances.
+seeds: [0, 1, 2]
+objectives: [vjepa, align]
+pre_epochs: 150
+batch: 128
+ft_epochs: 60
+patience: 10
+sig_epochs: 40

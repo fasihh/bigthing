@@ -1,0 +1,9 @@
+# 18: Part II pilot on SEN12MS-CR (satellite; optical + two radar channels). Same methods as 17; adds the natural
+# damage condition `clouds` (cloudy optical image of the same test patches).
+seeds: [0, 1, 2]
+objectives: [vjepa, align]
+pre_epochs: 30
+batch: 256
+sig_epochs: 15
+n_train_shards: 6
+n_test_shards: 2
