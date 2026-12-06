@@ -1,6 +1,6 @@
 \documentclass[border=6pt]{standalone}
 \usepackage{tikz,bm}
-\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 \begin{document}
 \begin{tikzpicture}[font=\sffamily\small, node distance=4mm,
   box/.style={draw, rounded corners=2pt, minimum height=11mm, minimum width=24mm, align=center, fill=white},
@@ -30,7 +30,7 @@
 \draw[arr, dashed] (tg.south) -- (bt.north);
 \node[above=1mm of h, font=\sffamily\footnotesize, align=center] {Stage 2 (with labels)};
 % COCO note
-\node[below=7mm of v.south west, anchor=north west, align=left, font=\sffamily\footnotesize] (coco)
+\node[anchor=north west, align=left, font=\sffamily\footnotesize] (coco) at ($(v.west |- flag.south) + (0,-5mm)$)
   {\textbf{MS-COCO:} the image is encoded with DINOv2 and two human-written captions with MiniLM; each is reduced to 128 by PCA.};
 \end{tikzpicture}
 \end{document}

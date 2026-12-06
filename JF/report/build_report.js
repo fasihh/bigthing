@@ -446,7 +446,7 @@ const results = [
 // ---------- 4. System diagram ----------
 const diagram = [
   H1('5. System Diagram'),
-  ...figure('system.png', 6.5, 1794, 756, 'Figure 4: The proposed system. Each input is first preprocessed (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions.'),
+  ...figure('system.png', 6.5, 1794, 842, 'Figure 4: The proposed system. Each input is first preprocessed (Section 3.3). Stage 1 pretrains one expert per input without labels; stage 2 fuses the available experts\' beliefs (PoE as the main rule) and predicts a score with its uncertainty. Availability flags tell the fusion rule which inputs are missing. For MS-COCO the three inputs are the image and two captions.'),
 ];
 
 // ---------- 5. Goals for FYP-II ----------
