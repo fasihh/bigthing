@@ -121,8 +121,8 @@ function table(header, rows, widths, opts = {}) {
       ...rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c, i) => mk(c, i, false, (opts.boldRows || []).includes(r[0]))) }))],
   });
 }
-const EQ_ORDER = ['vjepa','poe','vicreg','infonce','conformal','gnll','pretrain','align','fusion','head','stage2','mae','tr','disagree'];
-const EQ_SIZE = {vjepa:[1296,72],poe:[915,134],vicreg:[1309,168],infonce:[985,160],conformal:[1418,126],gnll:[744,117],pretrain:[1323,233],align:[1275,126],fusion:[1150,160],head:[766,162],stage2:[567,160],mae:[1361,160],tr:[543,124],disagree:[1286,162]};
+const EQ_ORDER = ['vjepa','kl','poe','vicreg','infonce','monig_pred','monig_fuse','monig_loss','conformal','gnll','pretrain','align','ema','recon','fusion','mix','head','stage2','mae','tr','disagree','concat','vt'];
+const EQ_SIZE = {vjepa:[1296,72],kl:[1453,162],poe:[915,134],vicreg:[1309,168],infonce:[985,160],monig_pred:[1028,122],monig_fuse:[1126,179],monig_loss:[1416,205],conformal:[1418,126],gnll:[744,117],pretrain:[1323,233],align:[1275,126],ema:[1508,113],recon:[1423,261],fusion:[1150,160],mix:[1064,261],head:[766,162],stage2:[567,160],mae:[1361,160],tr:[543,124],disagree:[1286,162],concat:[1425,73],vt:[972,162]};
 const eqn = (k) => '(' + (EQ_ORDER.indexOf(k) + 1) + ')';
 function eq(k, keep = false) {
   const [pw, ph] = EQ_SIZE[k]; const w = Math.round(pw / 300 * 96), h = Math.round(ph / 300 * 96);
@@ -188,37 +188,51 @@ const background = [
   P('Its training objective is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('vjepa'),
   P('where x_{ctx} is the visible context, s_{tgt} is the target embedding, p_{θ} is the predicted Gaussian, q is the target distribution and β is a small weight.'),
+  P('The KL divergence between two Gaussian beliefs with means μ_{1}, μ_{2} and spreads σ_{1}, σ_{2} over d dimensions, used here and in later equations, is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('kl'),
   P('We build on it because it gives every expert its own uncertainty, which the proposal needs, its BJEPA form already fuses Gaussian experts with PoE, the rule we apply across modalities, and its noisy TV claim motivates our tests and our reproduction (Section 4.6.1).'),
 
   H2('2.2 Joint-Embedding Predictive Architectures (JEPA)'),
   P('JEPA ' + cite('lecun', 'ijepa') + ' learns without labels by hiding part of the input and predicting the **representation** of the hidden part from the visible part, using an EMA target encoder and a small predictor. Because the loss is measured between representations and not raw data, the model does not have to predict unpredictable details such as noise. Our experts are pretrained this way, which also sets up the proposal\'s comparison with reconstruction and alignment.'),
 
   H2('2.3 Product of Experts'),
-  P('Product of Experts (PoE) ' + cite('hinton') + ' combines probability models by multiplying them. For Gaussian beliefs the result is exact: the precisions (1 / sigma squared) add up and the mean is a precision-weighted average, so confident experts count more. It is our main fusion rule because it is cheap and exact, and leaving out a missing expert automatically makes the combined uncertainty larger.'),
+  P('Product of Experts (PoE) ' + cite('hinton') + ' combines probability models by multiplying them. For Gaussian beliefs the result is exact: the precisions (1 / sigma squared) add up and the mean is a precision-weighted average, so confident experts count more.'),
   P('For M Gaussian experts with means μ_{m} and spreads σ_{m}, the product is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('poe'),
+  P('It is our main fusion rule because it is cheap and exact, and leaving out a missing expert automatically makes the combined uncertainty larger.'),
 
   H2('2.4 Multimodal VAEs: MVAE and MMVAE'),
   P('MVAE ' + cite('mvae') + ' fuses one Gaussian belief per modality with PoE plus a standard normal "prior expert", and learns by rebuilding every modality from random subsets of inputs. MMVAE ' + cite('mmvae') + ' uses a mixture (average) instead of a product. MVAE serves as our reconstruction alternative and gives us the prior expert and random-subset training, while MMVAE motivates our MoE baseline.'),
 
   H2('2.5 Avoiding Collapse: BYOL and VICReg'),
-  P('BYOL ' + cite('byol') + ' predicts the output of an EMA "target" network, and VICReg ' + cite('vicreg') + ' adds loss terms that keep every embedding dimension varied and different dimensions uncorrelated. Both stop a model from giving the same output for every input. For this reason our target encoder is an EMA copy, and we add a VICReg term during pretraining.'),
+  P('BYOL ' + cite('byol') + ' predicts the output of an EMA "target" network, and VICReg ' + cite('vicreg') + ' adds loss terms that keep every embedding dimension varied and different dimensions uncorrelated. Both stop a model from giving the same output for every input.'),
   P('The VICReg term used in this project is', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('vicreg'),
   P('where h is a batch of d-dimensional embeddings and ε is a small constant.'),
+  P('For this reason our target encoder is an EMA copy, and we add a VICReg term during pretraining.'),
 
   H2('2.6 Contrastive Alignment'),
-  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones. We use it as our alignment alternative, pulling each expert towards the text summary of the same clip.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  P('The InfoNCE loss from Contrastive Predictive Coding ' + cite('cpc') + ' trains a model to pick the true matching pair out of many non-matching ones.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('infonce'),
   P('where (u_{i}, v_{i}) is a matching pair in a batch of size B, cos is the cosine similarity and τ is a temperature.'),
+  P('We use it as our alignment alternative, pulling each expert towards the text summary of the same clip.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
 
   H2('2.7 Evidential Multimodal Regression: MoNIG'),
-  P('In MoNIG ' + cite('monig') + ', each modality outputs a Normal-Inverse-Gamma distribution, giving a prediction plus estimates of data noise and of missing evidence. Modalities are merged by adding their evidence, and the merged uncertainty grows when their predictions disagree. We include it as the strongest published baseline on CMU-MOSEI, and because it fuses at the level of the final score rather than inside the shared summary.'),
+  P('In MoNIG ' + cite('monig') + ', each modality outputs a Normal-Inverse-Gamma distribution, giving a prediction plus estimates of data noise and of missing evidence. Modalities are merged by adding their evidence, and the merged uncertainty grows when their predictions disagree.'),
+  P('For one modality with parameters γ, ν, α and β, the prediction and its two uncertainties (data noise and lack of evidence) are', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('monig_pred'),
+  P('Two modalities are merged by adding their evidence, with an extra term in β that grows when their predictions γ_{1} and γ_{2} differ:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('monig_fuse'),
+  P('Each modality and the merged result are trained with', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('monig_loss'),
+  P('where Γ is the gamma function and λ = 0.01 weights a term that penalises claiming a lot of evidence when the prediction is wrong.'),
+  P('We include it as the strongest published baseline on CMU-MOSEI, and because it fuses at the level of the final score rather than inside the shared summary.'),
 
   H2('2.8 Conformal Prediction'),
-  P('Conformal prediction ' + cite('conformal') + ' uses held-out data to scale the prediction ranges so that a chosen share of true answers (here 90%) falls inside them; it can be fitted separately for each group of available modalities ' + cite('mccf') + '. It is our calibration step, and it explains why missing inputs can be corrected but undetected corruption cannot.'),
+  P('Conformal prediction ' + cite('conformal') + ' uses held-out data to scale the prediction ranges so that a chosen share of true answers (here 90%) falls inside them; it can be fitted separately for each group of available modalities ' + cite('mccf') + '.'),
   P('On n calibration cases with predictions ŷ and spreads σ_{y}, the scores, the correction and the final range for a coverage level 1 − α are', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('conformal'),
+  P('It is our calibration step, and it explains why missing inputs can be corrected but undetected corruption cannot.'),
 
   H2('2.9 The Noisy TV Problem'),
   P('An agent rewarded for finding things it cannot predict gets stuck watching random static, because its error there never falls ' + cite('burda') + '. VJEPA claims to avoid this problem, and our noisy TV tests check whether that holds with several inputs.'),
@@ -253,6 +267,12 @@ const method = [
   eq('pretrain'),
   P('where s is the target summary from the EMA copy of the text expert, (μ_{m}, σ_{m}) is expert m\'s belief, (μ_{S}, σ_{S}) is the PoE of a random subset S of experts (Equation ' + eqn('fusion') + '), h is the target encoder\'s output and R_{VIC} is the term in Equation ' + eqn('vicreg') + '. We use β = 0.001 and λ = 1. The alignment objective applies InfoNCE (Equation ' + eqn('infonce') + ') in both directions between each expert\'s mean and the text summary:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('align'),
+  P('After every training step, the weights θ̄ of the EMA target encoder follow the text expert\'s weights θ:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('ema'),
+  P('where t is the training step and T the total number of steps, so the target changes more and more slowly as training goes on.'),
+  P('The reconstruction objective decodes a sample of the fused belief back into every input:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('recon'),
+  P('where the outer average runs over the full set of inputs, each single input and one random subset, g_{m} is a small decoder for input m, x̄_{m} is the standardised average of input m\'s features, D_{m} is its size, and β_{rec} rises from 0 to 0.1 during the first 30% of training.'),
   H3('3.2.2 Fusion Mechanisms'),
   P('The fusion rule combines the beliefs of the experts that are present.'),
   ...bullets([
@@ -264,6 +284,9 @@ const method = [
   P('Every clip comes with an availability flag for each input: 1 if the input is present and 0 if it is missing. In PoE a missing expert\'s precision is multiplied by its flag of 0, so it adds nothing to the total. With fewer experts in the total, the fused spread is larger, and the prediction head turns this into a wider prediction range. A corrupted input, in contrast, keeps its flag of 1, so the fusion rule has no direct way of knowing that anything is wrong. This difference turns out to be central to our results.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('fusion'),
   P('Here the 1 is the standard prior, and the formulas apply to each of the 64 dimensions separately.'),
+  P('MoE and attention instead form a mixture of the available experts, summarised by its mean and variance:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('mix'),
+  P('where ℓ_{m} is an attention score computed from the experts\' beliefs.'),
   H3('3.2.3 Prediction Head and Calibration'),
   P('A linear head turns the fused belief into a prediction (a sentiment score for MOSEI, an object count for COCO) together with its own uncertainty. The prediction and its variance are given by Equation ' + eqn('head') + ', and the head is trained with the Gaussian negative log-likelihood of Equation ' + eqn('stage2') + '. During training each clip is shown with a random non-empty set of inputs, with the flags set to match, so the head learns how much wider its range should be for each combination of missing inputs.', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
   eq('head', true),
@@ -402,6 +425,8 @@ const results = [
   P('The main claim holds against reconstruction: VJEPA beats the VAE in 9 of 10 new seeds. However, a plain (non-variational) JEPA beats VJEPA in 7 of 10 seeds, and one new seed makes four of the five models fail while JEPA stays stable. Five seeds were not enough to see this, and the variational models are less stable than the original results suggest.'),
   H3('4.6.2 Additional Fusion Baselines (MoNIG, Concatenation, S-JEPA)'),
   P('We also compared MoNIG ' + cite('monig') + ', the evidential method described in Section 2.7. We also tested simple concatenation of the expert outputs and S-JEPA experts ' + cite('sjepa') + ', a JEPA variant with a random latent variable.'),
+  P('Concatenation passes all beliefs, together with their availability flags, through a small network:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('concat'),
   ...bullets([
     '**MoNIG** ranks errors best on MOSEI (rank correlation 0.20 against -0.02 for frozen PoE) and has the best clean NLL on COCO (0.909 against 0.959), but its ranges are the least honest when an input is damaged: it covers only 0.70 of clips with noisy MOSEI text and 0.76 on COCO with one broken input, against 0.82 for PoE.',
     '**Concatenation** gives the best average NLL with frozen experts on MOSEI (1.380 against 1.422 for PoE).',
@@ -414,6 +439,8 @@ const results = [
     '**Variational target:** making the pretraining target the text expert\'s full Gaussian instead of a single point lets sigma pick out noisy text much better (AUROC 0.71 instead of 0.38), although sigma still does not grow enough to widen the ranges.',
     '**Cross-examined fusion (CXF):** a frozen "auditor" learns what the experts\' beliefs normally look like together and estimates which expert is likely to be wrong. On COCO it spots the broken input (AUROC 0.75 to 0.95) and lowers the error with one broken input from 0.570 to 0.524 (NLL from 1.213 to 1.055), while matching PoE on clean data. On MOSEI the gain is smaller (0.775 to 0.756), because audio and video carry little information.',
   ]),
+  P('With a variational target, the text expert\'s target is itself a Gaussian N(s_{t}, σ_{t}^{2}), and the experts are trained on the expected value of Equation ' + eqn('gnll') + ' under it, which adds one term:', { p: { keepNext: true, spacing: { after: 140, line: 276 } } }),
+  eq('vt'),
 ];
 
 // ---------- 4. System diagram ----------
